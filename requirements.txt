@@ -4,4 +4,4 @@ Pillow>=10.0.0
 tqdm>=4.65.0
 pandas
 
-# Optional extras are defined in setup.py (`extras_require`; single source of truth).
+# Optional extras are defined in setup.py (`extras_require`).

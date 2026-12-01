@@ -76,8 +76,8 @@ unknown 划分。类别会被随机打乱并整类移入 unknown 划分，直到
 
 ### `--copy-images`
 
-可选。默认关闭（不带取值的布尔开关）。把图像复制到 `out_dir/images/{split}/` 子目录下。同一划分中，
-如果不同文件夹里有同名图片，每张副本会保留所在文件夹路径，避免相互覆盖。其他图片仍按原来的方式平铺。
+可选。默认关闭（不带取值的布尔开关）。将图像平铺复制到 `out_dir/images/{split}/`。若同一划分中不同源文件
+有相同 basename，复制会报错并列出冲突来源。划分 CSV 已写出；重命名文件后请使用 `--overwrite` 重试。
 
 ### `--overwrite`
 
@@ -93,6 +93,8 @@ unknown 划分。类别会被随机打乱并整类移入 unknown 划分，直到
   CSV；`--images-dir` 只是 `--copy-images` 的复制来源，不会解析或改写这些值。
 - `--mode ratio` 使用 `*-ratio` 参数；`--mode count` 使用 `*-count` 参数。
 - `--copy-images` 需要 `--images-dir`。
+- `clean` 只保证各输出目录内文件名唯一，不保证全局唯一。使用 `--copy-images` 时，同一划分中
+  若有重复 basename 会直接报错；重命名源文件后请用 `--overwrite` 重试。
 - 若输出要交给不带 `--val-csv` 的 `entomokit classify train`，请把 `--val-ratio` 与
   `--val-count` 保持为 `0`；此时 AutoGluon 会自行执行内部训练/验证划分。只有当你要把
   生成的 `val.csv` 传给 `classify train --val-csv` 时，才把其中一项设为大于 0。
@@ -109,11 +111,11 @@ out_dir/
 │   ├── class.train.count
 │   ├── class.val.count
 │   └── ...
-└── images/               # 仅在 --copy-images 时
-    ├── train/
-    ├── val/
-    ├── test_known/
-    └── test_unknown/
+└── images/               # 仅在 --copy-images 时；各划分内图像平铺
+    ├── train/<basename>
+    ├── val/<basename>
+    ├── test_known/<basename>
+    └── test_unknown/<basename>
 ```
 
 ## 示例

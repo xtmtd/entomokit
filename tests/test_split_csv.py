@@ -4,7 +4,7 @@ import argparse
 import pytest
 import pandas as pd
 from pathlib import Path
-from src.splitting.splitter import DatasetSplitter
+from src.splitting.splitter import DatasetSplitter, DuplicateBasenameInSplitError
 
 
 @pytest.fixture
@@ -56,22 +56,18 @@ def test_copy_images_creates_subdirs(tmp_path, sample_csv):
         Path(image).name for image in train_csv["image"]
     }
 
-def test_copy_images_preserves_nested_same_basename_files(tmp_path):
+
+def test_copy_images_keeps_unique_basenames_flat_when_sources_are_nested(tmp_path):
     csv_path = tmp_path / "data.csv"
     rows = pd.DataFrame(
-        {"image": ["a/x.png", "b/x.png", "c/y.png"], "label": ["a", "b", "c"]}
+        {"image": ["beetles/a.jpg", "flies/b.jpg"], "label": ["a", "b"]}
     )
     rows.to_csv(csv_path, index=False)
     images_dir = tmp_path / "source"
-    sources = [
-        ("a/x.png", b"first"),
-        ("b/x.png", b"second"),
-        ("c/y.png", b"legacy-flat"),
-    ]
-    for rel_path, content in sources:
-        src = images_dir / rel_path
-        src.parent.mkdir(parents=True, exist_ok=True)
-        src.write_bytes(content)
+    for rel_path in rows["image"]:
+        source = images_dir / rel_path
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_bytes(rel_path.encode())
 
     out_dir = tmp_path / "out"
     splitter = DatasetSplitter(str(csv_path), str(out_dir), seed=42)
@@ -79,16 +75,109 @@ def test_copy_images_preserves_nested_same_basename_files(tmp_path):
         mode="ratio", known_test_ratio=0, copy_images=True, images_dir=images_dir
     )
 
-    copied = out_dir / "images" / "train"
-    assert (copied / "a" / "x.png").read_bytes() == b"first"
-    assert (copied / "b" / "x.png").read_bytes() == b"second"
-    assert (copied / "y.png").read_bytes() == b"legacy-flat"
-    assert sorted(p.relative_to(copied).as_posix() for p in copied.rglob("*.png")) == [
-        "a/x.png",
-        "b/x.png",
-        "y.png",
+    train_dir = out_dir / "images" / "train"
+    assert sorted(path.name for path in train_dir.iterdir()) == ["a.jpg", "b.jpg"]
+
+
+def test_copy_images_flat_layout_does_not_rewrite_split_csv_paths(tmp_path):
+    csv_path = tmp_path / "data.csv"
+    rows = pd.DataFrame(
+        {"image": ["beetles/a.jpg", "flies/b.jpg"], "label": ["a", "b"]}
+    )
+    rows.to_csv(csv_path, index=False)
+    images_dir = tmp_path / "source"
+    for image in rows["image"]:
+        source = images_dir / image
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_bytes(image.encode())
+    out_dir = tmp_path / "out"
+
+    DatasetSplitter(str(csv_path), str(out_dir), seed=42).split(
+        mode="ratio", known_test_ratio=0, copy_images=True, images_dir=images_dir
+    )
+
+    assert sorted(pd.read_csv(out_dir / "train.csv")["image"]) == sorted(rows["image"])
+    assert sorted(path.name for path in (out_dir / "images" / "train").iterdir()) == [
+        "a.jpg",
+        "b.jpg",
     ]
-    assert rows.equals(pd.read_csv(out_dir / "train.csv"))
+
+
+def test_copy_images_rejects_duplicate_basenames_before_copy(tmp_path):
+    csv_path = tmp_path / "data.csv"
+    rows = pd.DataFrame(
+        {
+            "image": ["beetles/a.jpg", "flies/a.jpg", "unique/b.jpg"],
+            "label": ["a", "b", "c"],
+        }
+    )
+    rows.to_csv(csv_path, index=False)
+    images_dir = tmp_path / "source"
+    for rel_path, content in [
+        ("beetles/a.jpg", b"first"),
+        ("flies/a.jpg", b"second"),
+        ("unique/b.jpg", b"unique"),
+    ]:
+        source = images_dir / rel_path
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_bytes(content)
+
+    out_dir = tmp_path / "out"
+    splitter = DatasetSplitter(str(csv_path), str(out_dir), seed=42)
+    with pytest.raises(
+        DuplicateBasenameInSplitError,
+        match=r"duplicate basenames in split train: a\.jpg -> beetles/a\.jpg, flies/a\.jpg",
+    ):
+        splitter.split(
+            mode="ratio", known_test_ratio=0, copy_images=True, images_dir=images_dir
+        )
+
+    assert not (out_dir / "images").exists()
+    assert sorted(pd.read_csv(out_dir / "train.csv")["image"]) == sorted(rows["image"])
+
+
+def test_split_csv_aborts_and_lists_duplicate_basenames(
+    tmp_path, monkeypatch, capsys
+):
+    from entomokit.main import main
+
+    csv_path = tmp_path / "data.csv"
+    pd.DataFrame(
+        {"image": ["beetles/a.jpg", "flies/a.jpg"], "label": ["beetle", "fly"]}
+    ).to_csv(csv_path, index=False)
+    images_dir = tmp_path / "source"
+    for rel_path, content in [
+        ("beetles/a.jpg", b"first"),
+        ("flies/a.jpg", b"second"),
+    ]:
+        source = images_dir / rel_path
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_bytes(content)
+    monkeypatch.setattr("src.common.cli.setup_shutdown_handler", lambda: None)
+    monkeypatch.setattr("src.common.cli.save_log", lambda *_args, **_kwargs: None)
+    out_dir = tmp_path / "out"
+
+    with pytest.raises(SystemExit, match="1"):
+        main(
+            [
+                "split-csv",
+                "--raw-image-csv",
+                str(csv_path),
+                "--known-test-sample-ratio",
+                "0",
+                "--copy-images",
+                "--images-dir",
+                str(images_dir),
+                "--out-dir",
+                str(out_dir),
+            ]
+        )
+
+    assert (
+        "Error: duplicate basenames in split train: a.jpg -> "
+        "beetles/a.jpg, flies/a.jpg"
+    ) in capsys.readouterr().err
+    assert not (out_dir / "images").exists()
 
 
 def test_copy_images_allows_same_basename_in_different_splits(tmp_path):
@@ -99,9 +188,9 @@ def test_copy_images_allows_same_basename_in_different_splits(tmp_path):
         src.parent.mkdir(parents=True, exist_ok=True)
         src.write_bytes(content)
     csv_path = tmp_path / "data.csv"
-    pd.DataFrame(
-        {"image": ["a/x.png", "b/x.png"], "label": ["a", "b"]}
-    ).to_csv(csv_path, index=False)
+    pd.DataFrame({"image": ["a/x.png", "b/x.png"], "label": ["a", "b"]}).to_csv(
+        csv_path, index=False
+    )
 
     splitter = DatasetSplitter(str(csv_path), str(out_dir), seed=42)
     splitter._copy_images(
@@ -115,32 +204,8 @@ def test_copy_images_allows_same_basename_in_different_splits(tmp_path):
     assert (out_dir / "images" / "train" / "x.png").read_bytes() == b"train"
     assert (out_dir / "images" / "test_known" / "x.png").read_bytes() == b"test"
 
-@pytest.mark.parametrize(
-    "images",
-    [
-        ["a/x.png", "b/x.png", "c/a"],
-        ["c/a", "a/x.png", "b/x.png"],
-    ],
-)
-def test_copy_images_rejects_file_directory_destination_conflict(
-    tmp_path, images
-):
-    images_dir = tmp_path / "source"
-    for image in images:
-        source = images_dir / image
-        source.parent.mkdir(parents=True, exist_ok=True)
-        source.write_bytes(image.encode())
-    splitter = DatasetSplitter("unused.csv", str(tmp_path / "out"))
 
-    with pytest.raises(ValueError, match="conflicting copied image paths"):
-        splitter._copy_images(
-            images_dir,
-            {"train": pd.DataFrame({"image": images})},
-        )
-
-    assert not (tmp_path / "out" / "images").exists()
-
-def test_copy_images_keeps_legacy_parent_symlink_source_behavior(tmp_path):
+def test_copy_images_keeps_parent_symlink_source_behavior(tmp_path):
     images_dir = tmp_path / "source"
     outside = tmp_path / "outside"
     outside.mkdir()
@@ -162,7 +227,7 @@ def test_copy_images_keeps_legacy_parent_symlink_source_behavior(tmp_path):
     assert (out_dir / "images" / "train" / "secret.png").read_bytes() == b"outside source"
 
 
-def test_copy_images_keeps_legacy_parent_traversal_source_behavior(tmp_path):
+def test_copy_images_keeps_parent_traversal_source_behavior(tmp_path):
     images_dir = tmp_path / "source"
     images_dir.mkdir()
     outside = tmp_path / "outside.png"
@@ -176,34 +241,6 @@ def test_copy_images_keeps_legacy_parent_traversal_source_behavior(tmp_path):
     )
 
     assert (out_dir / "images" / "train" / "outside.png").read_bytes() == b"outside source"
-@pytest.mark.parametrize("path_kind", ["absolute", "parent"])
-def test_collision_group_accepts_absolute_and_parent_source_paths(
-    tmp_path, path_kind
-):
-    images_dir = tmp_path / "source"
-    outside = tmp_path / "outside"
-    for parent, content in [("a", b"first"), ("b", b"second")]:
-        path = outside / parent / "x.png"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(content)
-    images_dir.mkdir()
-    if path_kind == "parent":
-        image_values = ["../outside/a/x.png", "../outside/b/x.png"]
-    else:
-        image_values = [str(outside / "a" / "x.png"), str(outside / "b" / "x.png")]
-    out_dir = tmp_path / "out"
-    splitter = DatasetSplitter("unused.csv", str(out_dir))
-
-    splitter._copy_images(
-        images_dir,
-        {"train": pd.DataFrame({"image": image_values})},
-    )
-
-    train_dir = out_dir / "images" / "train"
-    copied = list(train_dir.rglob("x.png"))
-    assert len(copied) == 2
-    assert sorted(path.read_bytes() for path in copied) == [b"first", b"second"]
-    assert all(path.is_relative_to(train_dir) for path in copied)
 
 
 def test_copy_images_allows_repeated_same_source_row(tmp_path):
@@ -222,39 +259,6 @@ def test_copy_images_allows_repeated_same_source_row(tmp_path):
     assert (out_dir / "images" / "train" / "x.png").read_bytes() == b"same source"
 
 
-
-def test_split_csv_copies_nested_same_basename_files(tmp_path, monkeypatch):
-    from entomokit.main import main
-
-    csv_path = tmp_path / "data.csv"
-    pd.DataFrame(
-        {"image": ["a/x.png", "b/x.png"], "label": ["a", "b"]}
-    ).to_csv(csv_path, index=False)
-    images_dir = tmp_path / "source"
-    for rel_path, content in [("a/x.png", b"first"), ("b/x.png", b"second")]:
-        src = images_dir / rel_path
-        src.parent.mkdir(parents=True, exist_ok=True)
-        src.write_bytes(content)
-    monkeypatch.setattr("src.common.cli.setup_shutdown_handler", lambda: None)
-    monkeypatch.setattr("src.common.cli.save_log", lambda *_args, **_kwargs: None)
-
-    main(
-        [
-            "split-csv",
-            "--raw-image-csv", str(csv_path),
-            "--known-test-sample-ratio", "0",
-            "--copy-images",
-            "--images-dir", str(images_dir),
-            "--out-dir", str(tmp_path / "out"),
-        ]
-    )
-
-    copied = tmp_path / "out" / "images" / "train"
-    assert (copied / "a" / "x.png").read_bytes() == b"first"
-    assert (copied / "b" / "x.png").read_bytes() == b"second"
-
-    train_df = pd.read_csv(tmp_path / "out" / "train.csv")
-    assert all((copied / image).is_file() for image in train_df["image"])
 
 def test_split_csv_run_passes_known_test_count(tmp_path, monkeypatch):
     from entomokit import split_csv as split_csv_cli

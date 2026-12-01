@@ -7,6 +7,9 @@ Measure morphology metrics from segmentation masks in bulk and export CSV report
 Metric definitions align with scikit-image `regionprops` so results are reproducible
 and comparable across tools.
 
+measure is experimental: its metric definitions, output schema, and CLI may change
+between releases.
+
 ## Usage
 
 Minimal run: produce masks with `segment`, then measure them.

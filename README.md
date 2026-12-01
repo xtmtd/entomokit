@@ -53,7 +53,7 @@ Command extras:
 |---|---|
 | `.[video]` | `extract-frames` (OpenCV video decoding) |
 | `.[segmentation]` | SAM3 segmentation, SAM3 repair and synthesis annotation output |
-| `.[measurement]` | `measure` (morphology metrics, skeleton computation) |
+| `.[measurement]` | `measure` (morphology metrics, skeleton computation; experimental — metric definitions, output schema and CLI may change between releases) |
 | `.[synthesis]` | `synthesize` (polygon simplification, COCO annotations) |
 | `.[cleaning]` | `clean` perceptual-hash dedup |
 | `.[augment]` | `augment` (albumentations) |

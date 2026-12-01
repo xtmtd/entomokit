@@ -4,12 +4,4 @@ Pillow>=10.0.0
 tqdm>=4.65.0
 pandas
 
-# Optional extras — install with `pip install -e ".[<group>]"`
-#   segmentation: torch, torchvision, opencv-python, scikit-image,
-#                 iopath, huggingface-hub, einops, pycocotools, ftfy
-#   cleaning:     imagehash
-#   video:        opencv-python
-#   augment:      albumentations
-#   classify:     autogluon.multimodal, timm, umap-learn, matplotlib,
-#                 grad-cam, onnxruntime, scikit-learn, setuptools<70
-#   dev:          pytest, pytest-cov
+# Optional extras are defined in setup.py (`extras_require`; single source of truth).

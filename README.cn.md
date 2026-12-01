@@ -50,7 +50,7 @@ uv pip install -e .
 |---|---|
 | `.[video]` | `extract-frames`（OpenCV 视频解码） |
 | `.[segmentation]` | SAM3 分割、SAM3 修复与合成标注输出 |
-| `.[measurement]` | `measure`（形态学指标、骨架计算） |
+| `.[measurement]` | `measure`（形态学指标、骨架计算；实验性质，指标定义、输出结构与 CLI 可能随版本变化） |
 | `.[synthesis]` | `synthesize`（多边形简化、COCO 标注） |
 | `.[cleaning]` | `clean` 的感知哈希去重 |
 | `.[augment]` | `augment`（albumentations） |

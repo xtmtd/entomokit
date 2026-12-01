@@ -198,6 +198,9 @@ entomokit clean --input-dir images/raw/ --out-dir cleaned/ \
   searched among images that survived the exact-hash pass.
 - `clean` never deletes input images. `drop` means "not written to
   `cleaned_images/`"; only `--overwrite` removes output-directory contents.
+- `clean` makes filenames unique within each output directory, not globally. Different
+  directories can still contain the same basename; rename those files before using
+  `split-csv --copy-images` if they land in one split.
 - The report table is the structured source of truth; `log.txt` keeps readable
   per-file lines and the summary but is not the only record.
 - `--dry-run` is a report-only preview. After it, use `--resume` for a real run

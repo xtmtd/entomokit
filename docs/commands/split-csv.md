@@ -86,10 +86,10 @@ when that flag is set. It never resolves or rewrites the CSV `image` values.
 
 ### `--copy-images`
 
-Optional. Default off (boolean flag without a value). Copy images into
-`out_dir/images/{split}/` subdirectories. If different folders contain images with
-the same filename in one split, each copy keeps its source folder path so neither
-image overwrites the other. Other images keep the existing flat layout.
+Optional. Default off (boolean flag without a value). Copy images into a flat
+`out_dir/images/{split}/` layout. If distinct source files in the same split share a
+basename, copying aborts with an error listing the conflicting source paths. Rename
+them and rerun with `--overwrite` because the split CSVs have already been written.
 
 ### `--overwrite`
 
@@ -109,6 +109,9 @@ splitting.
 - `--mode ratio` uses the `*-ratio` options; `--mode count` uses the `*-count`
   options.
 - `--copy-images` requires `--images-dir`.
+- `clean` only guarantees unique filenames within each output directory, not globally.
+  With `--copy-images`, duplicate basenames in one split are a hard error; rename the
+  source files and rerun with `--overwrite`.
 - Leave `--val-ratio` and `--val-count` at `0` when the output feeds
   `entomokit classify train` without `--val-csv`; AutoGluon then performs its own
   internal train/validation split. Set one of them above `0` only when you intend
@@ -126,11 +129,11 @@ out_dir/
 │   ├── class.train.count
 │   ├── class.val.count
 │   └── ...
-└── images/               # only with --copy-images
-    ├── train/
-    ├── val/
-    ├── test_known/
-    └── test_unknown/
+└── images/               # only with --copy-images; files are flat per split
+    ├── train/<basename>
+    ├── val/<basename>
+    ├── test_known/<basename>
+    └── test_unknown/<basename>
 ```
 
 ## Examples

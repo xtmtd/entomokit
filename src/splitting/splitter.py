@@ -9,19 +9,8 @@ import numpy as np
 import pandas as pd
 
 
-class CopyImageDestinationCollisionError(ValueError):
-    """Raised when distinct sources resolve to the same copied image path."""
-
-
-def _collision_relative_path(image_path: str) -> Path:
-    """Map a collision-group path beneath a split output directory."""
-    source_path = Path(image_path)
-    parts = [
-        part
-        for part in source_path.parts
-        if part not in {source_path.anchor, ".", ".."} and part
-    ]
-    return Path(*parts) if parts else Path(source_path.name)
+class DuplicateBasenameInSplitError(ValueError):
+    """Raised when different source images share a basename within a split."""
 
 
 class DatasetSplitter:
@@ -254,93 +243,57 @@ class DatasetSplitter:
         }
 
     def _copy_images(self, images_dir: Path, splits: dict) -> None:
-        """Copy images, retaining parents only for colliding basenames."""
+        """Copy images flat, rejecting duplicate basenames within each split."""
+        duplicate_messages: list[str] = []
+
+        # Validate every split before copying so failures never leave partial images.
+        for split_name, df in splits.items():
+            if df is None or df.empty:
+                continue
+            sources_by_basename: dict[str, tuple[str, dict[str, str]]] = {}
+            for image_path in df["image"]:
+                source_value = Path(image_path)
+                src = images_dir / source_value
+                if not src.exists():
+                    continue
+                basename = source_value.name
+                basename_key = os.path.normcase(basename)
+                source_key = os.path.normcase(
+                    os.path.normpath(str(src.resolve()))
+                )
+                entry = sources_by_basename.setdefault(
+                    basename_key, (basename, {})
+                )
+                entry[1].setdefault(source_key, str(image_path))
+
+            for basename, sources in sorted(
+                sources_by_basename.values(),
+                key=lambda entry: os.path.normcase(entry[0]),
+            ):
+                if len(sources) > 1:
+                    source_list = ", ".join(sorted(sources.values()))
+                    duplicate_messages.append(
+                        f"duplicate basenames in split {split_name}: "
+                        f"{basename} -> {source_list}"
+                    )
+
+        if duplicate_messages:
+            raise DuplicateBasenameInSplitError("\n".join(duplicate_messages))
+
         images_root = self.out_dir / "images"
-        colliding_by_split: dict[str, set[str]] = {}
-
-        # Pass 1 counts distinct source paths per basename without storing every row.
         for split_name, df in splits.items():
-            if df is None or len(df) == 0:
-                continue
-            basename_sources: dict[str, tuple[str, str | None]] = {}
-            for img_path in df["image"]:
-                src = images_dir / img_path
-                if not src.exists():
-                    continue
-                source_value = Path(img_path)
-                basename_key = os.path.normcase(source_value.name)
-                source_path = str(img_path)
-                previous = basename_sources.get(basename_key)
-                if previous is None:
-                    basename_sources[basename_key] = (source_path, None)
-                elif source_path != previous[0] and source_path != previous[1]:
-                    basename_sources[basename_key] = (previous[0], source_path)
-            colliding_by_split[split_name] = {
-                basename
-                for basename, (_first, second) in basename_sources.items()
-                if second is not None
-            }
-
-        # Pass 2 validates every destination before the first copy is written.
-        for split_name, df in splits.items():
-            if df is None or len(df) == 0:
+            if df is None or df.empty:
                 continue
             split_dir = images_root / split_name
-            colliding_basenames = colliding_by_split[split_name]
-            destinations: dict[str, str] = {}
-            for img_path in df["image"]:
-                src = images_dir / img_path
+            split_dir_created = False
+            for image_path in df["image"]:
+                src = images_dir / image_path
                 if not src.exists():
                     continue
-                source_value = Path(img_path)
-                basename_key = os.path.normcase(source_value.name)
-                target_relative = (
-                    _collision_relative_path(str(img_path))
-                    if basename_key in colliding_basenames
-                    else Path(source_value.name)
-                )
-                dst = split_dir / target_relative
-                key = os.path.normcase(os.path.normpath(str(dst.resolve())))
-                previous = destinations.get(key)
-                if previous is not None and previous != str(img_path):
-                    raise CopyImageDestinationCollisionError(
-                        f"{previous} and {img_path} resolve to the same copied "
-                        f"image path {dst} in split {split_name}"
-                    )
-                destinations[key] = str(img_path)
-
-            ordered_destinations = sorted(destinations.items())
-            for index, (key, source) in enumerate(ordered_destinations[:-1]):
-                next_key, next_source = ordered_destinations[index + 1]
-                if next_key.startswith(key + os.sep):
-                    raise CopyImageDestinationCollisionError(
-                        f"{source} and {next_source} have conflicting copied image "
-                        f"paths {key} and {next_key} in split {split_name}"
-                    )
-
-        # Pass 3 copies directly from the DataFrames; no per-image plan is cached.
-        created_dirs: set[Path] = set()
-        for split_name, df in splits.items():
-            if df is None or len(df) == 0:
-                continue
-            split_dir = images_root / split_name
-            colliding_basenames = colliding_by_split[split_name]
-            for img_path in df["image"]:
-                src = images_dir / img_path
-                if not src.exists():
-                    continue
-                source_value = Path(img_path)
-                basename_key = os.path.normcase(source_value.name)
-                target_relative = (
-                    _collision_relative_path(str(img_path))
-                    if basename_key in colliding_basenames
-                    else Path(source_value.name)
-                )
-                dst = split_dir / target_relative
-                if dst.parent not in created_dirs:
-                    dst.parent.mkdir(parents=True, exist_ok=True)
-                    created_dirs.add(dst.parent)
-                shutil.copy2(src, dst)
+                if not split_dir_created:
+                    split_dir.mkdir(parents=True, exist_ok=True)
+                    split_dir_created = True
+                shutil.copy2(src, split_dir / Path(image_path).name)
 
     def split(
         self,

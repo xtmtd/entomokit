@@ -161,6 +161,8 @@ entomokit clean --input-dir images/raw/ --out-dir cleaned/ \
 - `clean` 永不删除输入图片。`drop` 表示“不写入 `cleaned_images/`”；只有
   `--overwrite` 会删除输出目录内容。
 - 报告表是结构化的事实来源；`log.txt` 保留可读的 per-file 行和汇总，但不是唯一记录。
+- `clean` 只保证各输出目录内文件名唯一，不保证跨目录全局唯一。不同目录仍可能存在同名文件；
+  如果它们会落入 `split-csv --copy-images` 的同一个划分，请先重命名。
 - `--dry-run` 是只写报告预览。之后对同一 `--out-dir` 真正运行时要加 `--resume`。
 
 ## 版本注记

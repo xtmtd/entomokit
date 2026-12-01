@@ -119,10 +119,14 @@ def register(subparsers: argparse._SubParsersAction) -> None:
 
 def run(args: argparse.Namespace) -> None:
     from pathlib import Path
-    from src.common.cli import check_output_dir, setup_shutdown_handler, save_log
+    from src.common.cli import (
+        check_output_dir,
+        setup_shutdown_handler,
+        save_log,
+    )
     from src.splitting.splitter import (
-        CopyImageDestinationCollisionError,
         DatasetSplitter,
+        DuplicateBasenameInSplitError,
     )
     setup_shutdown_handler()
 
@@ -162,11 +166,9 @@ def run(args: argparse.Namespace) -> None:
             copy_images=args.copy_images,
             images_dir=Path(args.images_dir) if args.images_dir else None,
         )
-    except CopyImageDestinationCollisionError as exc:
+    except DuplicateBasenameInSplitError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
-
-
     print(f"All outputs saved in {out_dir}")
     print(
         f"Train: {results['train']}, Val: {results.get('val', 0)}, "

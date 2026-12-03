@@ -21,9 +21,15 @@ PACKAGE_RULES = [
         "torch", required=True, note="core inference and classify device checks"
     ),
     PackageRule(
-        "opencv-python", required=True, note="extract-frames / clean / augment"
+        "opencv-python",
+        required=True,
+        note="extract-frames / clean / augment / synthesize",
     ),
-    PackageRule("scikit-image", required=False, note="segment / synthesize extras"),
+    PackageRule(
+        "scikit-image",
+        required=False,
+        note="segment / measure / synthesize extras",
+    ),
     PackageRule("pandas", required=False, note="split-csv"),
     PackageRule("imagehash", required=False, note="clean --dedup-mode phash"),
     PackageRule("albumentations", required=False, note="augment"),

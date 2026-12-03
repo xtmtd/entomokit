@@ -109,6 +109,9 @@ def test_doctor_reports_missing_automm_in_recommendations(monkeypatch) -> None:
         "autogluon.multimodal>=1.4.0" in rec for rec in report["recommendations"]
     )
 
+    assert "synthesize" in report["packages"]["opencv-python"]["note"]
+    assert "measure" in report["packages"]["scikit-image"]["note"]
+
 
 def test_augment_nested_same_named_images_are_mirrored(tmp_path) -> None:
     pytest = __import__("pytest")

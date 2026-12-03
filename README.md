@@ -53,16 +53,19 @@ Command extras:
 |---|---|
 | `.[video]` | `extract-frames` (OpenCV video decoding) |
 | `.[segmentation]` | SAM3 segmentation, SAM3 repair and synthesis annotation output |
-| `.[measurement]` | `measure` (morphology metrics, skeleton computation) |
+| `.[measurement]` | `measure` (morphology metrics, skeleton computation; experimental — metric definitions, output schema and CLI may change between releases) |
 | `.[synthesis]` | `synthesize` (polygon simplification, COCO annotations) |
 | `.[cleaning]` | `clean` perceptual-hash dedup |
 | `.[augment]` | `augment` (albumentations) |
 | `.[classify]` | `classify train/predict/evaluate/embed/cam/export-onnx` (AutoMM, timm, GradCAM, UMAP, ONNX) |
 | `.[dev]` | pytest and coverage |
 
-`measure` and `synthesize` also import `scikit-image`, which neither the
-`measurement` nor the `synthesis` extra declares; install `.[segmentation]` (which
-declares it) or add `scikit-image` explicitly alongside those extras.
+Install only the extra for the command you need:
+
+```bash
+pip install -e ".[measurement]"  # measure
+pip install -e ".[synthesis]"    # synthesize
+```
 
 Install several at once, for example the full development set:
 

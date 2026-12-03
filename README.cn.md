@@ -50,16 +50,19 @@ uv pip install -e .
 |---|---|
 | `.[video]` | `extract-frames`（OpenCV 视频解码） |
 | `.[segmentation]` | SAM3 分割、SAM3 修复与合成标注输出 |
-| `.[measurement]` | `measure`（形态学指标、骨架计算） |
+| `.[measurement]` | `measure`（形态学指标、骨架计算；实验性质，指标定义、输出结构与 CLI 可能随版本变化） |
 | `.[synthesis]` | `synthesize`（多边形简化、COCO 标注） |
 | `.[cleaning]` | `clean` 的感知哈希去重 |
 | `.[augment]` | `augment`（albumentations） |
 | `.[classify]` | `classify train/predict/evaluate/embed/cam/export-onnx`（AutoMM、timm、GradCAM、UMAP、ONNX） |
 | `.[dev]` | pytest 与覆盖率 |
 
-`measure` 与 `synthesize` 还会导入 `scikit-image`，而 `measurement` 与 `synthesis`
-两个附加依赖都没有声明它；请同时安装声明了它的 `.[segmentation]`，或在这些附加依赖之外
-显式加入 `scikit-image`。
+只需为要使用的命令安装对应附加依赖：
+
+```bash
+pip install -e ".[measurement]"  # measure
+pip install -e ".[synthesis]"    # synthesize
+```
 
 可一次安装多项，例如完整的开发集合：
 

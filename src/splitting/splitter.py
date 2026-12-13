@@ -246,7 +246,7 @@ class DatasetSplitter:
         """Copy images flat, rejecting duplicate basenames within each split."""
         duplicate_messages: list[str] = []
 
-        # Validate every split before copying so failures never leave partial images.
+        # Check all splits for duplicate basenames before copying images.
         for split_name, df in splits.items():
             if df is None or df.empty:
                 continue

@@ -126,7 +126,10 @@ def test_copy_images_rejects_duplicate_basenames_before_copy(tmp_path):
     splitter = DatasetSplitter(str(csv_path), str(out_dir), seed=42)
     with pytest.raises(
         DuplicateBasenameInSplitError,
-        match=r"duplicate basenames in split train: a\.jpg -> beetles/a\.jpg, flies/a\.jpg",
+        match=(
+            r"duplicate basenames in split train: "
+            r"a\.jpg -> beetles/a\.jpg, flies/a\.jpg"
+        ),
     ):
         splitter.split(
             mode="ratio", known_test_ratio=0, copy_images=True, images_dir=images_dir
@@ -224,7 +227,8 @@ def test_copy_images_keeps_parent_symlink_source_behavior(tmp_path):
         {"train": pd.DataFrame({"image": ["linked/secret.png"]})},
     )
 
-    assert (out_dir / "images" / "train" / "secret.png").read_bytes() == b"outside source"
+    copied = out_dir / "images" / "train" / "secret.png"
+    assert copied.read_bytes() == b"outside source"
 
 
 def test_copy_images_keeps_parent_traversal_source_behavior(tmp_path):
@@ -240,7 +244,8 @@ def test_copy_images_keeps_parent_traversal_source_behavior(tmp_path):
         {"train": pd.DataFrame({"image": ["../outside.png"]})},
     )
 
-    assert (out_dir / "images" / "train" / "outside.png").read_bytes() == b"outside source"
+    copied = out_dir / "images" / "train" / "outside.png"
+    assert copied.read_bytes() == b"outside source"
 
 
 def test_copy_images_allows_repeated_same_source_row(tmp_path):

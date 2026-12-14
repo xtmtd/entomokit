@@ -77,7 +77,8 @@ unknown 划分。类别会被随机打乱并整类移入 unknown 划分，直到
 ### `--copy-images`
 
 可选。默认关闭（不带取值的布尔开关）。将图像平铺复制到 `out_dir/images/{split}/`。若同一划分中不同源文件
-有相同 basename，复制会报错并列出冲突来源。划分 CSV 已写出；重命名文件后请使用 `--overwrite` 重试。
+有相同 basename，复制会报错并列出冲突来源。Windows 和 macOS 上比较文件名时不区分大小写，
+其他平台区分大小写。划分 CSV 已写出；重命名文件后请使用 `--overwrite` 重试。
 
 ### `--overwrite`
 

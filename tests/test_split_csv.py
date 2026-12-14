@@ -139,6 +139,42 @@ def test_copy_images_rejects_duplicate_basenames_before_copy(tmp_path):
     assert sorted(pd.read_csv(out_dir / "train.csv")["image"]) == sorted(rows["image"])
 
 
+@pytest.mark.parametrize(
+    ("platform", "raises_duplicate"),
+    [("darwin", True), ("win32", True), ("linux", False)],
+)
+def test_copy_images_case_only_duplicates_follow_platform(
+    tmp_path, monkeypatch, platform, raises_duplicate
+):
+    from src.splitting import splitter as splitter_module
+
+    images_dir = tmp_path / "source"
+    for rel_path in ["beetles/A.jpg", "flies/a.jpg"]:
+        source = images_dir / rel_path
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_bytes(rel_path.encode())
+    out_dir = tmp_path / "out"
+    splitter = DatasetSplitter("unused.csv", str(out_dir))
+    monkeypatch.setattr(splitter_module.sys, "platform", platform)
+
+    copied_names = []
+    monkeypatch.setattr(
+        splitter_module.shutil,
+        "copy2",
+        lambda _src, dst: copied_names.append(Path(dst).name),
+    )
+    splits = {"train": pd.DataFrame({"image": ["beetles/A.jpg", "flies/a.jpg"]})}
+
+    if raises_duplicate:
+        with pytest.raises(DuplicateBasenameInSplitError):
+            splitter._copy_images(images_dir, splits)
+        assert copied_names == []
+        assert not (out_dir / "images").exists()
+    else:
+        splitter._copy_images(images_dir, splits)
+        assert sorted(copied_names) == ["A.jpg", "a.jpg"]
+
+
 def test_split_csv_aborts_and_lists_duplicate_basenames(
     tmp_path, monkeypatch, capsys
 ):

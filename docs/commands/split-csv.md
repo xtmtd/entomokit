@@ -88,8 +88,10 @@ when that flag is set. It never resolves or rewrites the CSV `image` values.
 
 Optional. Default off (boolean flag without a value). Copy images into a flat
 `out_dir/images/{split}/` layout. If distinct source files in the same split share a
-basename, copying aborts with an error listing the conflicting source paths. Rename
-them and rerun with `--overwrite` because the split CSVs have already been written.
+basename, copying aborts with an error listing the conflicting source paths.
+Basenames are compared case-insensitively on Windows and macOS, and
+case-sensitively elsewhere. Rename them and rerun with `--overwrite` because the
+split CSVs have already been written.
 
 ### `--overwrite`
 

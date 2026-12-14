@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import sys
 from pathlib import Path
 from typing import Optional
 
@@ -245,6 +246,7 @@ class DatasetSplitter:
     def _copy_images(self, images_dir: Path, splits: dict) -> None:
         """Copy images flat, rejecting duplicate basenames within each split."""
         duplicate_messages: list[str] = []
+        case_insensitive_platform = sys.platform in {"darwin", "win32"}
 
         # Check all splits for duplicate basenames before copying images.
         for split_name, df in splits.items():
@@ -257,7 +259,10 @@ class DatasetSplitter:
                 if not src.exists():
                     continue
                 basename = source_value.name
-                basename_key = os.path.normcase(basename)
+                if case_insensitive_platform:
+                    basename_key = os.path.normcase(basename).casefold()
+                else:
+                    basename_key = basename
                 source_key = os.path.normcase(
                     os.path.normpath(str(src.resolve()))
                 )

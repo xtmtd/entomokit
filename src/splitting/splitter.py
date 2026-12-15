@@ -14,6 +14,24 @@ class DuplicateBasenameInSplitError(ValueError):
     """Raised when different source images share a basename within a split."""
 
 
+def _case_insensitive_destinations(dest_root: Path) -> bool:
+    """Return True when copied files land on a case-insensitive filesystem."""
+    if sys.platform in {"darwin", "win32"}:
+        return True
+    if sys.platform.startswith("linux"):
+        parts = dest_root.resolve().parts
+        # WSL's default automount is /mnt/<drive-letter>. /mnt/wsl and
+        # /mnt/wslg are separate (case-sensitive) mounts, so require one letter.
+        return (
+            len(parts) >= 3
+            and parts[0] == os.sep
+            and parts[1] == "mnt"
+            and len(parts[2]) == 1
+            and parts[2].isalpha()
+        )
+    return False
+
+
 class DatasetSplitter:
     """Split datasets into train/test/unknown classes."""
 
@@ -246,7 +264,9 @@ class DatasetSplitter:
     def _copy_images(self, images_dir: Path, splits: dict) -> None:
         """Copy images flat, rejecting duplicate basenames within each split."""
         duplicate_messages: list[str] = []
-        case_insensitive_platform = sys.platform in {"darwin", "win32"}
+        case_insensitive_dest = _case_insensitive_destinations(
+            self.out_dir / "images"
+        )
 
         # Check all splits for duplicate basenames before copying images.
         for split_name, df in splits.items():
@@ -259,7 +279,7 @@ class DatasetSplitter:
                 if not src.exists():
                     continue
                 basename = source_value.name
-                if case_insensitive_platform:
+                if case_insensitive_dest:
                     basename_key = os.path.normcase(basename).casefold()
                 else:
                     basename_key = basename

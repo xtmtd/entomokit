@@ -175,6 +175,48 @@ def test_copy_images_case_only_duplicates_follow_platform(
         assert sorted(copied_names) == ["A.jpg", "a.jpg"]
 
 
+@pytest.mark.parametrize(
+    ("platform", "dest", "expected"),
+    [
+        ("darwin", "/tmp/out", True),
+        ("win32", "C:\\out", True),
+        ("linux", "/mnt/c/out", True),
+        ("linux", "/mnt/C", True),
+        ("linux", "/tmp/out", False),
+        ("linux", "/mnt/wsl/out", False),
+        ("linux", "/mnt/wslg/out", False),
+        ("linux", "/mnt/cc/out", False),
+    ],
+)
+def test_case_insensitive_destinations(monkeypatch, platform, dest, expected):
+    from src.splitting import splitter as splitter_module
+    from src.splitting.splitter import _case_insensitive_destinations
+
+    monkeypatch.setattr(splitter_module.sys, "platform", platform)
+    assert _case_insensitive_destinations(Path(dest)) is expected
+
+
+def test_copy_images_case_only_duplicates_on_wsl_mnt(tmp_path, monkeypatch):
+    from src.splitting import splitter as splitter_module
+
+    images_dir = tmp_path / "source"
+    for rel_path in ["beetles/A.jpg", "flies/a.jpg"]:
+        source = images_dir / rel_path
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_bytes(rel_path.encode())
+    out_dir = tmp_path / "out"
+    splitter = DatasetSplitter("unused.csv", str(out_dir))
+    monkeypatch.setattr(splitter_module.sys, "platform", "linux")
+    monkeypatch.setattr(
+        splitter_module, "_case_insensitive_destinations", lambda _root: True
+    )
+    splits = {"train": pd.DataFrame({"image": ["beetles/A.jpg", "flies/a.jpg"]})}
+
+    with pytest.raises(DuplicateBasenameInSplitError):
+        splitter._copy_images(images_dir, splits)
+    assert not (out_dir / "images").exists()
+
+
 def test_split_csv_aborts_and_lists_duplicate_basenames(
     tmp_path, monkeypatch, capsys
 ):

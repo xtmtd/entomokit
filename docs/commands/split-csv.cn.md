@@ -77,8 +77,9 @@ unknown 划分。类别会被随机打乱并整类移入 unknown 划分，直到
 ### `--copy-images`
 
 可选。默认关闭（不带取值的布尔开关）。将图像平铺复制到 `out_dir/images/{split}/`。若同一划分中不同源文件
-有相同 basename，复制会报错并列出冲突来源。Windows 和 macOS 上比较文件名时不区分大小写，
-其他平台区分大小写。划分 CSV 已写出；重命名文件后请使用 `--overwrite` 重试。
+有相同 basename，复制会报错并列出冲突来源。Windows、macOS 以及 WSL 默认挂载的 Windows 盘
+（`/mnt/<盘符>`）上比较文件名时不区分大小写；原生 Linux 文件系统区分大小写。划分 CSV 已写出；
+重命名文件后请使用 `--overwrite` 重试。
 
 ### `--overwrite`
 
@@ -157,3 +158,9 @@ entomokit split-csv --raw-image-csv data/images.csv --mode count \
   `--resume`，也从不复用已有的输出目录。
 - 中断处理：已安装 SIGINT 处理器，但划分逻辑从不读取关闭标志，因此第一次 `Ctrl+C` 只设置
   标志并打印提示，需第二次 `Ctrl+C` 才退出。
+
+## 版本注记
+
+- `0.8.1`：`--copy-images` 将图像平铺复制到 `images/{split}/`；同一划分中不同源文件
+  basename 相同时，复制前中止；在 Windows、macOS 与 WSL 默认 `/mnt/<盘符>` 挂载上
+  basename 比较不区分大小写。

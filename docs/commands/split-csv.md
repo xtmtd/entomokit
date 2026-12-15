@@ -89,9 +89,10 @@ when that flag is set. It never resolves or rewrites the CSV `image` values.
 Optional. Default off (boolean flag without a value). Copy images into a flat
 `out_dir/images/{split}/` layout. If distinct source files in the same split share a
 basename, copying aborts with an error listing the conflicting source paths.
-Basenames are compared case-insensitively on Windows and macOS, and
-case-sensitively elsewhere. Rename them and rerun with `--overwrite` because the
-split CSVs have already been written.
+Basenames are compared case-insensitively on Windows, macOS, and WSL's default
+Windows drive mounts (`/mnt/<drive>`), and case-sensitively on native Linux
+filesystems. Rename them and rerun with `--overwrite` because the split CSVs
+have already been written.
 
 ### `--overwrite`
 
@@ -179,3 +180,10 @@ entomokit split-csv --raw-image-csv data/images.csv --mode count \
 - Interruption: a SIGINT handler is installed, but the splitter never reads the
   shutdown flag, so the first `Ctrl+C` only sets it and prints a notice and a second
   `Ctrl+C` exits.
+
+## Version Notes
+
+- `0.8.1`: `--copy-images` copies images flat into `images/{split}/` and aborts
+  before copying when distinct source files in the same split share a basename;
+  basename comparison is case-insensitive on Windows, macOS, and WSL default
+  `/mnt/<drive>` mounts.

@@ -166,7 +166,7 @@ entomokit update --yes     # 不再询问，直接安装
   `classify evaluate`、`classify cam` 与 `classify export-onnx` 写入 `out-dir/log.txt`；
   而 `classify train` 与 `classify embed` 写入 `out-dir/logs/log.txt`。`doctor`、
   `update` 与 `completion` 不写日志文件。文件头记录 `EntomoKit version:`（例如
-  `0.8.0`）、`Commit:`、完整命令行、时间戳与所有参数值，随后是运行输出。`--verbose`
+  `0.8.1`）、`Commit:`、完整命令行、时间戳与所有参数值，随后是运行输出。`--verbose`
   启用 debug 级日志。
 - **中断处理**：`measure` 与 `augment` 会在下一张图像的边界停止（逐图之前检查关闭标志）。
   `segment` 同样在图像之间检查，但只有串行路径会在完成当前图像后停止：并发 Otsu/GrabCut
@@ -224,6 +224,13 @@ skill 的引导式确认策略不是 CLI 的前置要求：下列每个命令在
 | `classify embed` | 提取嵌入向量 + UMAP + 质量指标 | [参考](docs/commands/classify-embed.cn.md) |
 | `classify cam` | 生成 GradCAM 热力图 | [参考](docs/commands/classify-cam.cn.md) |
 | `classify export-onnx` | 导出模型为 ONNX 格式 | [参考](docs/commands/classify-export-onnx.cn.md) |
+
+## 0.8.1 参数变化
+
+- `split-csv --copy-images`：副本平铺写入 `images/{split}/`；同一划分中不同源文件
+  basename 相同时，复制前中止。Windows、macOS 以及 WSL 默认挂载的 Windows 盘
+  （`/mnt/<盘符>`）上 basename 比较不区分大小写；原生 Linux 文件系统区分大小写。
+- 打包：`.[measurement]` 与 `.[synthesis]` 已声明各自的直接依赖，两个 extra 均可独立安装。
 
 ## 0.8.0 参数变化
 

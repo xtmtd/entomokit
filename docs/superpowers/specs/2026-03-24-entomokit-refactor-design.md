@@ -1,7 +1,7 @@
 # entomokit 重构设计文档
 
 **日期**: 2026-03-24\
-**最后更新**: 2026-11-03（0.8.0：`clean` 决策与报告、`segment` 双阈值、`classify train` 显式验证集已并入 §5.1/§5.2；依赖清单改为以 `setup.py` 为准）\
+**最后更新**: 2026-12-15（0.8.1：extras 自足、split-csv 副本平铺 + 重名报错、WSL /mnt 大小写）\
 **状态**: 已确认；重构已在 0.7.0 实现。本文档保留仍然有效的架构决策与跨模块约束，历史决策不再重复；当前用户参数与行为以 `docs/commands/` 参考为准。
 
 ---
@@ -202,7 +202,7 @@ EntomoKit 后置过滤。`--confidence-threshold` 是后置过滤的弃用别名
 
 ### `entomokit split-csv` — 划分输出
 
-`split-csv` 根据 `--raw-image-csv` 生成各划分 CSV 与 `class_count/`。使用 `--copy-images` 时，副本平铺写入 `images/{split}/`；同一划分中不同源文件若 basename 相同，复制前报错中止并列出冲突来源。Windows 和 macOS 上 basename 比较不区分大小写，其他平台区分大小写。划分 CSV 中的 `image` 值保持不变。完整参数说明见 [split-csv 参考](../../../docs/commands/split-csv.md)。
+`split-csv` 根据 `--raw-image-csv` 生成各划分 CSV 与 `class_count/`。使用 `--copy-images` 时，副本平铺写入 `images/{split}/`；同一划分中不同源文件若 basename 相同，复制前报错中止并列出冲突来源。Windows、macOS 默认 APFS 以及 WSL 默认挂载的 Windows 盘（`/mnt/<盘符>`）上 basename 比较不区分大小写；原生 Linux 文件系统区分大小写。划分 CSV 中的 `image` 值保持不变。完整参数说明见 [split-csv 参考](../../../docs/commands/split-csv.md)。
 ### 5.2 `classify train`
 
 当前契约：AutoGluon MultiModalPredictor + timm 骨干是唯一训练路径；训练集来自 `--train-csv`。未提供 `--val-csv` 时由 AutoGluon 内部完成随机验证切分，此时 `split-csv` 的 `--val-ratio`/`--val-count` 保持 0；提供可选的 `--val-csv` 时（通常由 `split-csv` 的 `--val-ratio`/`--val-count` 生成 `val.csv`），不再使用内部随机切分，而是把解析后的验证表作为 `fit(tuning_data=...)` 传入，并在 `logs/log.txt` 记录验证 CSV 路径、文件级 SHA256、图片数与 overlap 结果。验证集在 `fit()` 前检查非空、图片存在、重复行、未知 label 与训练路径重叠；训练侧仍只要求列存在与路径解析。产物写入 `out-dir/AutogluonModels/<base-model>`，供 predict/evaluate/embed/cam/export-onnx 复用；`--resume` 需在同一 `--base-model` 下延长轮数上限。
